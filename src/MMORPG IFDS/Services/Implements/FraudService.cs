@@ -1,24 +1,42 @@
-﻿using MMORPG_IFDS.Services.Interfaces;
-using MMORPG_IFDS.Models.DTOs;
+﻿using MMORPG_IFDS.Models.DTOs;
+using MMORPG_IFDS.Models.Entities;
+using MMORPG_IFDS.Repositories;
+using MMORPG_IFDS.Services.Interfaces;
 
 namespace MMORPG_IFDS.Services.Implements
 {
-    // 실제 사기 탐지 전문가 (인터페이스 상속)
     public class FraudService : IFraudService
     {
+        private readonly AppDbContext _context; // DB 관리자
+
+        // 생성자 주입: 사장님이 DB 관리자를 붙여줌
+        public FraudService(AppDbContext context)
+        {
+            _context = context;
+        }
+
         public async Task<string> AnalyzeTradeAsync(FraudCheckRequest request)
         {
-            // 나중에 여기에 [가격 검증] -> [정보 비대칭] -> [NLP 분석] 로직이 들어갑니다.
-            // 지금은 임시로 가격이 100만 골드 넘으면 "사기 의심"이라고 판단해봅시다.
+            // 1. 사기 여부 판별 로직 (임시: 100만 골드 초과면 사기)
+            bool isFraud = request.TradePrice > 1000000;
+            string resultMsg = isFraud ? "[경고] 시세 조작 의심" : "[정상] 거래 승인";
 
-            await Task.Delay(100); // 분석하는 척 (0.1초 대기)
-
-            if (request.TradePrice > 1000000)
+            // 2. 증거 기록 생성 (Entity 만들기)
+            var log = new FraudJudgmentLog
             {
-                return "[경고] 시세 조작이 의심됩니다. (가격 과도)";
-            }
+                BuyerId = request.BuyerId,
+                SellerId = request.SellerId,
+                TradePrice = request.TradePrice,
+                IsFraud = isFraud,
+                CreatedAt = DateTime.UtcNow
+            };
 
-            return "[정상] 문제 없는 거래입니다.";
+            // 3. DB에 저장 (INSERT)
+            _context.FraudLogs.Add(log);
+            await _context.SaveChangesAsync(); // ★ 이 순간 진짜로 DB에 저장됨!
+
+            // 4. 결과 반환 (Log ID를 포함해서 리턴하면 더 멋짐)
+            return $"{resultMsg} (사건 번호: #{log.Id}번으로 기록됨)";
         }
     }
 }

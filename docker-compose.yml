@@ -1,1 +1,25 @@
-﻿
+﻿version: '3.8'
+
+services:
+  # 1. 메인 데이터베이스 (MySQL)
+  mysql:
+    image: mysql:8.0
+    container_name: axiom_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword123!  # 관리자 비밀번호 (임시)
+      MYSQL_DATABASE: axiom_economy          # 우리가 쓸 데이터베이스 이름
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+
+  # 2. 임시 저장소 (Redis - 채팅 스냅샷용)
+  redis:
+    image: redis:alpine
+    container_name: axiom_redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  mysql_data:
